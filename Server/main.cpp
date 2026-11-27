@@ -1,5 +1,6 @@
 #include <cstdlib>
 #include <iostream>
+#include <string_view>
 
 #include "../constants.h"
 #include "../enet.h"
@@ -46,6 +47,10 @@ int main() {
                            event.peer->address.host,
                            event.peer->address.port,
                            event.channelID);
+
+                    std::string_view message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
+                    std::cout << "Received: " << message << std::endl;
+                    enet_packet_destroy(event.packet);
                     break;
             }
         }

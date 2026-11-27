@@ -1,5 +1,6 @@
 #include <cstdlib>
 #include <iostream>
+#include <string_view>
 
 #include "../constants.h"
 #include "../enet.h"
@@ -46,6 +47,21 @@ int main() {
     }
 
     // PROGRAM LOOP START
+
+    // test message sending
+    constexpr std::string_view message = "Hello from the client!";
+    ENetPacket* packet = enet_packet_create(message.data(), message.size(), ENET_PACKET_FLAG_RELIABLE);
+    if (!packet) {
+        std::cerr << "Could not create the packet.\n";
+        std::exit(EXIT_FAILURE);
+    }
+
+    // queue packet on channel 0 (the only channel)
+    if (enet_peer_send(peer, 0, packet) < 0) {
+        enet_packet_destroy(packet);
+        std::cerr << "Could not queue the packet.\n";
+        std::exit(EXIT_FAILURE);
+    }
 
     while (enet_host_service(client, &event, client::event_idle_timeout_ms) > 0) {
         switch (event.type) {
