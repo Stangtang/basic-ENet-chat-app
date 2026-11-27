@@ -17,5 +17,5 @@ namespace client {
 inline constexpr std::size_t outgoing_connections = 1;
 inline constexpr std::size_t channels = 1;
 inline constexpr enet_uint32 incoming_bandwidth = 0, outgoing_bandwidth = 0;  // do not limit bandwidth
-inline constexpr enet_uint32 connect_timeout_ms = 5000, disconnect_timeout_ms = 3000, event_idle_timeout_ms = 1000;
+inline constexpr enet_uint32 connect_timeout_ms = 5000, disconnect_timeout_ms = 3000, event_idle_timeout_ms = 10000;
 }  // namespace client

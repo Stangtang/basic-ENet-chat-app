@@ -66,13 +66,17 @@ int main() {
     while (enet_host_service(client, &event, client::event_idle_timeout_ms) > 0) {
         switch (event.type) {
             case ENET_EVENT_TYPE_RECEIVE:
-                // use printf as it is much easier
-                printf("A packet of length %zu containing %s was received from %x:%hu on channel %u.\n",
-                       event.packet->dataLength,
-                       event.packet->data,
-                       event.peer->address.host,
-                       event.peer->address.port,
-                       event.channelID);
+                // printf("A packet of length %zu containing %s was received from %x:%hu on channel %u.\n",
+                //        event.packet->dataLength,
+                //        event.packet->data,
+                //        event.peer->address.host,
+                //        event.peer->address.port,
+                //        event.channelID);
+
+                std::string_view message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
+                std::cout << "Received: " << message << std::endl;
+
+                enet_packet_destroy(event.packet);
                 break;
         }
     }
