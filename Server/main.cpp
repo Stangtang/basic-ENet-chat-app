@@ -41,10 +41,14 @@ int main() {
                            event.peer->address.host,
                            event.peer->address.port);
                     break;
+                case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
+                    [[fallthrough]];
                 case ENET_EVENT_TYPE_DISCONNECT:
                     printf("%x:%hu disconnected.\n",
                            event.peer->address.host,
                            event.peer->address.port);
+
+                    names.erase(event.peer);
                     break;
                 case ENET_EVENT_TYPE_RECEIVE:
                     // get sender name
