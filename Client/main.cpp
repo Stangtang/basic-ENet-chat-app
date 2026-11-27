@@ -1,9 +1,30 @@
+#include <cerrno>
 #include <cstdlib>
 #include <iostream>
+#include <string>
 #include <string_view>
 
 #include "../constants.h"
 #include "../enet.h"
+#include "poll.h"
+
+/*
+Send a line of text to the server.
+Return true on success, false otherwise.
+*/
+bool send_line(ENetPeer* peer, std::string_view line) {
+    ENetPacket* packet = enet_packet_create(line.data(), line.size(), ENET_PACKET_FLAG_RELIABLE);
+    if (!packet) {
+        return false;
+    }
+
+    if (enet_peer_send(peer, 0, packet) == 0) {  // success
+        return true;
+    }
+
+    enet_packet_destroy(packet);
+    return false;
+}
 
 int main() {
     if (enet_initialize()) {
@@ -48,43 +69,96 @@ int main() {
 
     // PROGRAM LOOP START
 
-    // test message sending
-    constexpr std::string_view message = "Hello from the client!";
-    ENetPacket* packet = enet_packet_create(message.data(), message.size(), ENET_PACKET_FLAG_RELIABLE);
-    if (!packet) {
-        std::cerr << "Could not create the packet.\n";
-        std::exit(EXIT_FAILURE);
-    }
+    std::string line;  // keep line outside loop in case message length exceeds input buffer size
 
-    // queue packet on channel 0 (the only channel)
-    if (enet_peer_send(peer, 0, packet) < 0) {
-        enet_packet_destroy(packet);
-        std::cerr << "Could not queue the packet.\n";
-        std::exit(EXIT_FAILURE);
-    }
+    // STDIN_FILENO - check standard input
+    // POLLIN - tell me if there is input to read
+    // 0 - start with empty result for poll() to fill in later
+    pollfd input{STDIN_FILENO, POLLIN, 0};
+    bool running = true;
 
-    while (enet_host_service(client, &event, client::event_idle_timeout_ms) > 0) {
-        switch (event.type) {
-            case ENET_EVENT_TYPE_RECEIVE:
-                // printf("A packet of length %zu containing %s was received from %x:%hu on channel %u.\n",
-                //        event.packet->dataLength,
-                //        event.packet->data,
-                //        event.peer->address.host,
-                //        event.peer->address.port,
-                //        event.channelID);
+    std::cout << "Type a message and press Enter. Input /quit to exit." << std::endl;
 
-                std::string_view message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
-                std::cout << "Received: " << message << std::endl;
+    while (running) {
+        // GET ENET EVENT
+        const int service_result = enet_host_service(client, &event, client::event_idle_timeout_ms);
+        if (service_result < 0) {
+            std::cerr << "ENet service failed.\n";
+            std::exit(EXIT_FAILURE);
+        }
+        if (service_result > 0) {  // Enet service succeeded
+            switch (event.type) {
+                case ENET_EVENT_TYPE_RECEIVE: {  // braces to give message its own scope
+                    std::string_view message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
+                    std::cout << "Received: " << message << std::endl;  // endl to ensure messages show up immediately
+                    enet_packet_destroy(event.packet);
+                    break;
+                }
+                case ENET_EVENT_TYPE_DISCONNECT:
+                    std::cout << "Server disconnected.\n";
+                    std::exit(EXIT_SUCCESS);
+                case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
+                    std::cerr << "Connection to the server timed out.\n";
+                    std::exit(EXIT_FAILURE);
+            }
+        }
 
-                enet_packet_destroy(event.packet);
+        // Enet service succeded or service_result == 0 (no event occurred)
+
+        // READ INPUT
+
+        // 1 - check one input source
+        // 0 - wait zero milliseconds
+        const int can_read = poll(&input, 1, 0);
+        if (can_read == 0 || (can_read < 0 && errno == EINTR)) {  // EINTR is error code for interrupted system call
+            continue;
+        }
+        if (can_read < 0) {
+            std::cerr << "Could not check terminal input.\n";
+            std::exit(EXIT_FAILURE);
+        }
+
+        // program can read from terminal
+
+        char buffer[client::input_buffer_size];
+        // ssize_t is size_t that can also be -1
+        const ssize_t bytes_read = read(STDIN_FILENO, buffer, sizeof(buffer));
+        if (bytes_read < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+
+            // another error other than interrupted system call
+            std::cerr << "Could not read terminal input.\n";
+            std::exit(EXIT_FAILURE);
+        }
+        if (bytes_read == 0) {
+            break;
+        }
+
+        for (ssize_t i = 0; i < bytes_read; ++i) {
+            if (buffer[i] != '\n') {
+                line += buffer[i];
+                continue;
+            }
+            if (line == "/quit") {
+                running = false;
                 break;
+            }
+            if (!line.empty() && !send_line(peer, line)) {
+                std::cerr << "Could not queue the message.\n";
+                std::exit(EXIT_FAILURE);
+            }
+            // send_line() succeeded
+            line.clear();
         }
     }
 
     // PROGRAM LOOP END
 
+    // disconnect later to let queued messages send
     // pass 0 to send no data when disconnecting
-    enet_peer_disconnect(peer, 0);
+    enet_peer_disconnect_later(peer, 0);
     while (enet_host_service(client, &event, client::disconnect_timeout_ms) > 0) {
         switch (event.type) {
             case ENET_EVENT_TYPE_RECEIVE:
@@ -93,9 +167,9 @@ int main() {
                 break;
             case ENET_EVENT_TYPE_DISCONNECT:
                 std::cout << "Disconnection succeeded.\n";
-                break;
+                std::exit(EXIT_SUCCESS);
         }
     }
 
-    exit(EXIT_SUCCESS);
+    std::exit(EXIT_SUCCESS);
 }
