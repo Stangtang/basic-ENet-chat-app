@@ -49,7 +49,11 @@ int main() {
                     //        event.channelID);
 
                     std::string_view message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
-                    std::cout << "Received: " << message << std::endl;
+                    std::cout << "RECIEVED " << message;
+                    printf(" FROM %x:%hu ON CHANNEL %u.\n",
+                           event.peer->address.host,
+                           event.peer->address.port,
+                           event.channelID);
 
                     ENetPacket* outgoing = enet_packet_create(event.packet->data, event.packet->dataLength, ENET_PACKET_FLAG_RELIABLE);
                     if (outgoing) {
