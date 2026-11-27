@@ -19,9 +19,9 @@
 #endif
 
 /*
-Send a line of text to the server.
-Return true on success, false otherwise.
-*/
+ * Send a line of text to the server.
+ * Return true on success, false otherwise.
+ */
 bool send_line(ENetPeer* peer, std::string_view line) {
     ENetPacket* packet = enet_packet_create(line.data(), line.size(), ENET_PACKET_FLAG_RELIABLE);
     if (!packet) {
