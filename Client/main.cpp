@@ -9,6 +9,7 @@
 
 #ifdef _WIN32
 #include <conio.h>
+#include <windows.h>
 
 #else
 #include <poll.h>
@@ -35,6 +36,63 @@ bool send_line(ENetPeer* peer, std::string_view line) {
     enet_packet_destroy(packet);
     return false;
 }
+
+#ifdef _WIN32
+/*
+ * Erase count characters from end of the echoed input and move the cursor to where the erasure began.
+ * Return true on success, false otherwise.
+ */
+bool erase_console_input(std::size_t line_size, std::size_t count) {
+    // send buffered input to console
+    std::cout.flush();
+
+    // put console buffer width and the current row and column of the cursor in screen
+    const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
+    CONSOLE_SCREEN_BUFFER_INFO screen{};
+    if (!GetConsoleScreenBufferInfo(output, &screen) || screen.dwSize.X <= 0) {
+        return false;
+    }
+
+    // each printable ASCII character takes up one console cell
+    const std::size_t width = static_cast<std::size_t>(screen.dwSize.X);
+    const std::size_t column = static_cast<std::size_t>(screen.dwCursorPosition.X);
+    std::size_t end = static_cast<std::size_t>(screen.dwCursorPosition.Y) * width + column;
+
+    // cursor can still be on the last character at the right edge
+    // check the wrapping mode of console for input at least one row long
+    if (column == width - 1 && line_size >= width) {
+        DWORD mode = 0;
+        if (!GetConsoleMode(output, &mode)) {
+            return false;
+        }
+        if ((mode & ENABLE_WRAP_AT_EOL_OUTPUT) == 0) {  // wrapping off
+            // typing past the right edge overwrites the last cell
+            // clearing the whole input takes at most one row
+            if (count == line_size) {
+                count = width;
+            }
+            ++end;  // include last cell
+        } else if (line_size % width == 0) {  // input fills an exact number of rows
+            // the console may delay wrapping until the next character is printed
+            ++end;  // include last cell as the cursor is still on it
+        }
+    }
+
+    // very long input may have scrolled beyond the start of the console buffer
+    // limit the erase to the cells still in the buffer
+    if (count > end) {
+        count = end;
+    }
+    const auto start = end - count;
+    const COORD position{static_cast<SHORT>(start % width), static_cast<SHORT>(start / width)};
+
+    // write spaces over the old characters
+    // if every space was written, move the cursor back to the start
+    DWORD erased = 0;
+    return FillConsoleOutputCharacterW(output, L' ', static_cast<DWORD>(count), position, &erased) &&
+           erased == count && SetConsoleCursorPosition(output, position);
+}
+#endif
 
 int main() {
     if (enet_initialize()) {
@@ -103,7 +161,7 @@ int main() {
                 case ENET_EVENT_TYPE_RECEIVE: {  // braces to give message its own scope
                     std::string_view message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
 #ifdef _WIN32
-                    if (!line.empty()) {
+                    if (!line.empty() && !erase_console_input(line.size(), line.size())) {
                         std::cout << '\n';
                     }
 #endif
@@ -182,8 +240,10 @@ int main() {
             // show typed characters here as _getch() reads without echoing
             if (buffer[i] == '\b') {
                 if (!line.empty()) {
+                    if (!erase_console_input(line.size(), 1)) {
+                        std::cout << "\b \b" << std::flush;
+                    }
                     line.pop_back();
-                    std::cout << "\b \b" << std::flush;
                 }
                 continue;
             }
