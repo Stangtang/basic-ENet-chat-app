@@ -41,21 +41,21 @@ int main() {
                            event.peer->address.port);
                     break;
                 case ENET_EVENT_TYPE_RECEIVE:
-                    // printf("A packet of length %zu containing %s was received from %x:%hu on channel %u.\n",
-                    //        event.packet->dataLength,
-                    //        event.packet->data,
+                    std::string_view incoming_message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
+
+                    // std::cout << "RECIEVED " << incoming_message;
+                    // printf(" FROM %x:%hu ON CHANNEL %u.\n",
                     //        event.peer->address.host,
                     //        event.peer->address.port,
                     //        event.channelID);
 
-                    std::string_view message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
-                    std::cout << "RECIEVED " << message;
-                    printf(" FROM %x:%hu ON CHANNEL %u.\n",
-                           event.peer->address.host,
-                           event.peer->address.port,
-                           event.channelID);
+                    // peer IDs start at 0
+                    const auto guest_number = event.peer->incomingPeerID + 1;
 
-                    ENetPacket* outgoing = enet_packet_create(event.packet->data, event.packet->dataLength, ENET_PACKET_FLAG_RELIABLE);
+                    std::string outgoing_text = "Guest " + std::to_string(guest_number) + ": ";
+                    outgoing_text.append(incoming_message);
+
+                    ENetPacket* outgoing = enet_packet_create(outgoing_text.data(), outgoing_text.size(), ENET_PACKET_FLAG_RELIABLE);
                     if (outgoing) {
                         // queue on channel 0 (the only channel)
                         enet_host_broadcast(server, 0, outgoing);
