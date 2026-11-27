@@ -160,7 +160,13 @@ int main() {
         }
         if (service_result > 0) {  // Enet service succeeded
             switch (event.type) {
-                case ENET_EVENT_TYPE_RECEIVE: {  // braces to give message its own scope
+                case ENET_EVENT_TYPE_DISCONNECT:
+                    std::cout << "Server disconnected.\n";
+                    std::exit(EXIT_SUCCESS);
+                case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
+                    std::cerr << "Connection to the server timed out.\n";
+                    std::exit(EXIT_FAILURE);
+                case ENET_EVENT_TYPE_RECEIVE:
                     std::string_view message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
 #ifdef _WIN32
                     if (!line.empty() && !erase_console_input(line.size(), line.size())) {
@@ -176,13 +182,6 @@ int main() {
 #endif
                     enet_packet_destroy(event.packet);
                     break;
-                }
-                case ENET_EVENT_TYPE_DISCONNECT:
-                    std::cout << "Server disconnected.\n";
-                    std::exit(EXIT_SUCCESS);
-                case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
-                    std::cerr << "Connection to the server timed out.\n";
-                    std::exit(EXIT_FAILURE);
             }
         }
 
