@@ -149,7 +149,7 @@ int main() {
 #endif
     bool running = true;
 
-    std::cout << "Type a message and press Enter. Input /quit to exit." << std::endl;
+    std::cout << "Type a message and press Enter. Input " << client::exit_keyword << " to exit." << std::endl;
 
     while (running) {
         // GET ENET EVENT
@@ -254,7 +254,7 @@ int main() {
                 line += buffer[i];
                 continue;
             }
-            if (line == "/quit") {
+            if (line == client::exit_keyword) {
                 running = false;
                 break;
             }

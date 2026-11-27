@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <string_view>
 
 #include "enet.h"
 
@@ -19,4 +20,5 @@ inline constexpr std::size_t channels = 1;
 inline constexpr enet_uint32 incoming_bandwidth = 0, outgoing_bandwidth = 0;  // do not limit bandwidth
 inline constexpr enet_uint32 connect_timeout_ms = 5000, disconnect_timeout_ms = 3000, event_idle_timeout_ms = 25;
 inline constexpr std::size_t input_buffer_size = 512;
+inline constexpr std::string_view exit_keyword = "/quit";
 }  // namespace client
