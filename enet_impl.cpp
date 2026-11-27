@@ -1,11 +1,11 @@
 #if defined(_WIN32)
 
-// link suggestions
+// link the Windows libraries ENet needs
 #pragma comment(lib, "Ws2_32.lib")
 #pragma comment(lib, "Winmm.lib")
 
 #else
-// not sure what to include here
+// no extra linker flags needed on linux?
 
 #endif
 
