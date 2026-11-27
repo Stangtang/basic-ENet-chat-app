@@ -1,6 +1,10 @@
+#include <algorithm>
 #include <cstdlib>
+#include <format>
 #include <iostream>
+#include <string>
 #include <string_view>
+#include <unordered_map>
 
 #include "../constants.h"
 #include "../enet.h"
@@ -24,6 +28,8 @@ int main() {
     }
     std::atexit([] { enet_host_destroy(server); });
 
+    std::unordered_map<ENetPeer*, std::string> names;
+
     // PROGRAM LOOP START
 
     ENetEvent event;
@@ -41,27 +47,52 @@ int main() {
                            event.peer->address.port);
                     break;
                 case ENET_EVENT_TYPE_RECEIVE:
-                    std::string_view incoming_message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
+                    // get sender name
+                    ENetPeer* peer = event.peer;
+                    const auto saved_name = names.find(peer);
+                    const std::string name = saved_name == names.end()
+                                                 ? "Guest " + std::to_string(peer->incomingPeerID + 1)
+                                                 : saved_name->second;
 
-                    // std::cout << "RECIEVED " << incoming_message;
-                    // printf(" FROM %x:%hu ON CHANNEL %u.\n",
-                    //        event.peer->address.host,
-                    //        event.peer->address.port,
-                    //        event.channelID);
+                    std::string outgoing_text;
+                    bool private_reply = false;
+                    constexpr std::string_view command = "/name ";
 
-                    // peer IDs start at 0
-                    const auto guest_number = event.peer->incomingPeerID + 1;
+                    std::string_view message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
+                    if (message == "/name" || message.substr(0, command.size()) == command) {  // sender would like to set a new name
+                        const auto requested = message.size() >= command.size()
+                                                   ? message.substr(command.size())
+                                                   : std::string_view{};
 
-                    std::string outgoing_text = "Guest " + std::to_string(guest_number) + ": ";
-                    outgoing_text.append(incoming_message);
+                        const bool valid = !requested.empty() && requested.size() <= server::max_name_length &&
+                                           requested.find_first_not_of(server::allowed_name_chars) == std::string_view::npos;
+
+                        if (!valid) {
+                            outgoing_text = std::format("Use /name with 1-{} letters, digits, or underscores.", server::max_name_length);
+                            private_reply = true;
+                        } else if (std::any_of(names.begin(), names.end(), [peer, requested](const auto& entry) {
+                                       return entry.first != peer && entry.second == requested;
+                                   })) {
+                            outgoing_text = "That name is already in use.";
+                            private_reply = true;
+                        } else {
+                            names.insert_or_assign(peer, std::string(requested));
+                            outgoing_text = name + " is now ";
+                            outgoing_text.append(requested);
+                            outgoing_text += '.';
+                        }
+                    } else {
+                        outgoing_text = name + ": ";
+                        outgoing_text.append(message);
+                    }
 
                     ENetPacket* outgoing = enet_packet_create(outgoing_text.data(), outgoing_text.size(), ENET_PACKET_FLAG_RELIABLE);
                     if (outgoing) {
-                        // queue on channel 0 (the only channel)
-                        enet_host_broadcast(server, 0, outgoing);
-                        // will send on next enet_host_service() call
-                    } else {
-                        std::cerr << "Could not create the relay packet.\n";
+                        if (!private_reply) {
+                            enet_host_broadcast(server, 0, outgoing);
+                        } else if (enet_peer_send(peer, 0, outgoing) < 0) {  // failure
+                            enet_packet_destroy(outgoing);
+                        }
                     }
 
                     enet_packet_destroy(event.packet);
