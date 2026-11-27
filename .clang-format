@@ -76,7 +76,7 @@ AlignEscapedNewlines: Left
 AlignOperands:   Align
 AlignTrailingComments:
   AlignPPAndNotPP: true
-  Kind:            Always
+  Kind:            Never
   OverEmptyLines:  0
 AllowAllArgumentsOnNextLine: true
 AllowAllParametersOfDeclarationOnNextLine: true
