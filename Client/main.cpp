@@ -19,9 +19,10 @@
 
 #endif
 
-/*
- * Send a line of text to the server.
- * Return true on success, false otherwise.
+/** Send a line of text to the server.
+ *
+ *  @retval true on success
+ *  @retval false on failure
  */
 bool send_line(ENetPeer* peer, std::string_view line) {
     ENetPacket* packet = enet_packet_create(line.data(), line.size(), ENET_PACKET_FLAG_RELIABLE);
@@ -38,9 +39,10 @@ bool send_line(ENetPeer* peer, std::string_view line) {
 }
 
 #ifdef _WIN32
-/*
- * Erase count characters from end of the echoed input and move the cursor to where the erasure began.
- * Return true on success, false otherwise.
+/** Erase count characters from end of the echoed input and move the cursor to where the erasure began.
+ *
+ *  @retval true on success
+ *  @retval false on failure
  */
 bool erase_console_input(std::size_t line_size, std::size_t count) {
     // send buffered input to console
