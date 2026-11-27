@@ -1,4 +1,4 @@
-#include <cerrno>
+#include <cstddef>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -6,7 +6,17 @@
 
 #include "../constants.h"
 #include "../enet.h"
-#include "poll.h"
+
+#ifdef _WIN32
+#include <conio.h>
+
+#else
+#include <poll.h>
+#include <unistd.h>
+
+#include <cerrno>
+
+#endif
 
 /*
 Send a line of text to the server.
@@ -71,10 +81,12 @@ int main() {
 
     std::string line;  // keep line outside loop in case message length exceeds input buffer size
 
+#ifndef _WIN32
     // STDIN_FILENO - check standard input
     // POLLIN - tell me if there is input to read
     // 0 - start with empty result for poll() to fill in later
     pollfd input{STDIN_FILENO, POLLIN, 0};
+#endif
     bool running = true;
 
     std::cout << "Type a message and press Enter. Input /quit to exit." << std::endl;
@@ -90,7 +102,18 @@ int main() {
             switch (event.type) {
                 case ENET_EVENT_TYPE_RECEIVE: {  // braces to give message its own scope
                     std::string_view message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
+#ifdef _WIN32
+                    if (!line.empty()) {
+                        std::cout << '\n';
+                    }
+#endif
                     std::cout << "Received: " << message << std::endl;  // endl to ensure messages show up immediately
+#ifdef _WIN32
+                    // restore the input that was echoed before the message arrived
+                    if (!line.empty()) {
+                        std::cout << line << std::flush;
+                    }
+#endif
                     enet_packet_destroy(event.packet);
                     break;
                 }
@@ -107,6 +130,24 @@ int main() {
 
         // READ INPUT
 
+        char buffer[client::input_buffer_size];
+#ifdef _WIN32
+        // read only waiting console keys so the ENet loop can keep running
+        std::size_t bytes_read = 0;
+        for (std::size_t i = 0; i < sizeof(buffer) && _kbhit(); ++i) {
+            const int key = _getch();
+            if (key == 0 || key == 0xE0) {
+                // arrow keys and function keys can return a second code
+                if (_kbhit()) {
+                    _getch();
+                }
+            } else if (key == '\r' || key == '\n') {
+                buffer[bytes_read++] = '\n';
+            } else if (key == '\b' || (key >= ' ' && key <= '~')) {
+                buffer[bytes_read++] = static_cast<char>(key);
+            }
+        }
+#else
         // 1 - check one input source
         // 0 - wait zero milliseconds
         const int can_read = poll(&input, 1, 0);
@@ -120,7 +161,6 @@ int main() {
 
         // program can read from terminal
 
-        char buffer[client::input_buffer_size];
         // ssize_t is size_t that can also be -1
         const ssize_t bytes_read = read(STDIN_FILENO, buffer, sizeof(buffer));
         if (bytes_read < 0) {
@@ -135,8 +175,20 @@ int main() {
         if (bytes_read == 0) {
             break;
         }
+#endif
 
-        for (ssize_t i = 0; i < bytes_read; ++i) {
+        for (std::size_t i = 0; i < static_cast<std::size_t>(bytes_read); ++i) {
+#ifdef _WIN32
+            // show typed characters here as _getch() reads without echoing
+            if (buffer[i] == '\b') {
+                if (!line.empty()) {
+                    line.pop_back();
+                    std::cout << "\b \b" << std::flush;
+                }
+                continue;
+            }
+            std::cout << buffer[i] << std::flush;
+#endif
             if (buffer[i] != '\n') {
                 line += buffer[i];
                 continue;
