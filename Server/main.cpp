@@ -56,19 +56,20 @@ int main() {
 
                     std::string outgoing_text;
                     bool private_reply = false;
-                    constexpr std::string_view command = "/name ";
 
                     std::string_view message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
-                    if (message == "/name" || message.substr(0, command.size()) == command) {  // sender would like to set a new name
-                        const auto requested = message.size() >= command.size()
-                                                   ? message.substr(command.size())
-                                                   : std::string_view{};
+                    const auto separator = message.find(' ');
+                    if (message.substr(0, separator) == server::set_name_command) {  // sender would like to set a new name
+                        const auto requested = separator == std::string_view::npos
+                                                   ? std::string_view{}
+                                                   : message.substr(separator + 1);
 
                         const bool valid = !requested.empty() && requested.size() <= server::max_name_length &&
                                            requested.find_first_not_of(server::allowed_name_chars) == std::string_view::npos;
 
                         if (!valid) {
-                            outgoing_text = std::format("Use /name with 1-{} letters, digits, or underscores.", server::max_name_length);
+                            outgoing_text = std::format("Use {} with 1-{} letters, digits, or underscores.",
+                                                        server::set_name_command, server::max_name_length);
                             private_reply = true;
                         } else if (std::any_of(names.begin(), names.end(), [peer, requested](const auto& entry) {
                                        return entry.first != peer && entry.second == requested;
