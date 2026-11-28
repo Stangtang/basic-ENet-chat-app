@@ -83,6 +83,7 @@ int main() {
                             }
                         }
                     } else if (message.substr(0, separator) == server::set_name_command) {  // sender would like to set a new name
+                        outgoing_text = server::italic_code;
                         const auto requested = separator == std::string_view::npos
                                                    ? std::string_view{}
                                                    : message.substr(separator + 1);
@@ -91,20 +92,21 @@ int main() {
                                            requested.find_first_not_of(server::allowed_name_chars) == std::string_view::npos;
 
                         if (!valid) {
-                            outgoing_text = std::format("Use {} with 1-{} letters, digits, or underscores.",
-                                                        server::set_name_command, server::max_name_length);
+                            outgoing_text += std::format("Use {} with 1-{} letters, digits, or underscores.",
+                                                         server::set_name_command, server::max_name_length);
                             private_reply = true;
                         } else if (std::any_of(names.begin(), names.end(), [peer, requested](const auto& entry) {
                                        return entry.first != peer && entry.second == requested;
                                    })) {
-                            outgoing_text = "That name is already in use.";
+                            outgoing_text += "That name is already in use.";
                             private_reply = true;
                         } else {
                             names.insert_or_assign(peer, std::string(requested));
-                            outgoing_text = display_name + " is now ";
-                            outgoing_text.append(requested);
+                            outgoing_text += display_name + " is now ";
+                            outgoing_text += requested;
                             outgoing_text += '.';
                         }
+                        outgoing_text += server::unitalic_code;
                     } else {
                         outgoing_text = display_name + ": ";
                         outgoing_text.append(message);
