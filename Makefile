@@ -1,3 +1,5 @@
+all: server client
+
 CXX := clang++
 
 BUILD_DIR := build
@@ -12,8 +14,6 @@ else
 	CXXFLAGS := -std=c++23
 endif
 
-all:
-	server client
 
 server:
 	@echo "Compiling and assembling server"
