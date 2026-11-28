@@ -5,8 +5,8 @@
 #include <string_view>
 
 #include "../constants.h"
-#define ENET_IMPLEMENTATION
 #include "../enet.h"
+#define ENET_IMPLEMENTATION
 
 #ifdef _WIN32
 #include <conio.h>
