@@ -9,8 +9,9 @@ ifeq ($(OS),Windows_NT)
 	SERVER_TARGET := $(BUILD_DIR)/server.exe
 	CLIENT_TARGET := $(BUILD_DIR)/client.exe
 	LDLIBS := -lws2_32 -lwinmm
-	MKDIR := md "$(BUILD_DIR)" -ea 0
-	RMDIR := rm "$(BUILD_DIR)" -r -Force
+	POWERSHELL := powershell.exe -NoProfile -NonInteractive -Command
+	MKDIR := $(POWERSHELL) "New-Item -ItemType Directory -Path '$(BUILD_DIR)' -Force -ErrorAction Stop | Out-Null"
+	RMDIR := $(POWERSHELL) "if (Test-Path -LiteralPath '$(BUILD_DIR)' -ErrorAction Stop) { Remove-Item -LiteralPath '$(BUILD_DIR)' -Recurse -Force -ErrorAction Stop }"
 else
 	SERVER_TARGET := $(BUILD_DIR)/server
 	CLIENT_TARGET := $(BUILD_DIR)/client
