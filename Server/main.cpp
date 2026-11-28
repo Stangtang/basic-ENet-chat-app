@@ -30,6 +30,14 @@ int main() {
 
     std::unordered_map<ENetPeer*, std::string> names;
 
+    const auto get_display_name = [&names](ENetPeer* peer) {
+        const auto saved_name = names.find(peer);
+        if (saved_name != names.end()) {
+            return saved_name->second;
+        }
+        return "Guest " + std::to_string(peer->incomingPeerID + 1);
+    };
+
     // PROGRAM LOOP START
 
     ENetEvent event;
@@ -51,19 +59,30 @@ int main() {
                     names.erase(event.peer);
                     break;
                 case ENET_EVENT_TYPE_RECEIVE:
-                    // get sender name
                     ENetPeer* peer = event.peer;
-                    const auto saved_name = names.find(peer);
-                    const std::string name = saved_name == names.end()
-                                                 ? "Guest " + std::to_string(peer->incomingPeerID + 1)
-                                                 : saved_name->second;
+                    const std::string display_name = get_display_name(peer);
 
                     std::string outgoing_text;
                     bool private_reply = false;
 
                     std::string_view message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
                     const auto separator = message.find(' ');
-                    if (message.substr(0, separator) == server::set_name_command) {  // sender would like to set a new name
+
+                    if (message == server::get_all_users_keyword) {
+                        private_reply = true;
+
+                        outgoing_text = "Online:";
+                        std::string_view separator = " ";
+
+                        for (std::size_t i = 0; i < server->peerCount; ++i) {
+                            ENetPeer* connected_peer = &server->peers[i];
+                            if (enet_peer_get_state(connected_peer) == ENET_PEER_STATE_CONNECTED) {
+                                outgoing_text.append(separator);
+                                outgoing_text += get_display_name(connected_peer);
+                                separator = ", ";
+                            }
+                        }
+                    } else if (message.substr(0, separator) == server::set_name_command) {  // sender would like to set a new name
                         const auto requested = separator == std::string_view::npos
                                                    ? std::string_view{}
                                                    : message.substr(separator + 1);
@@ -82,12 +101,12 @@ int main() {
                             private_reply = true;
                         } else {
                             names.insert_or_assign(peer, std::string(requested));
-                            outgoing_text = name + " is now ";
+                            outgoing_text = display_name + " is now ";
                             outgoing_text.append(requested);
                             outgoing_text += '.';
                         }
                     } else {
-                        outgoing_text = name + ": ";
+                        outgoing_text = display_name + ": ";
                         outgoing_text.append(message);
                     }
 

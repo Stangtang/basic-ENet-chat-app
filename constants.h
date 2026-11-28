@@ -12,6 +12,7 @@ inline constexpr std::size_t max_peers = 32;
 inline constexpr std::size_t channels = 1;
 inline constexpr enet_uint32 incoming_bandwidth = 0, outgoing_bandwidth = 0;  // do not limit bandwidth
 inline constexpr enet_uint32 event_idle_timeout_ms = 1000;
+inline constexpr std::string_view get_all_users_keyword = "/who";
 inline constexpr std::string_view set_name_command = "/name";
 inline constexpr std::size_t max_name_length = 16;
 inline constexpr std::string_view allowed_name_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
