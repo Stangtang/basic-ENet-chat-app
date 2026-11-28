@@ -16,8 +16,8 @@ inline constexpr std::string_view get_all_users_keyword = "/who";
 inline constexpr std::string_view set_name_command = "/name";
 inline constexpr std::size_t max_name_length = 16;
 inline constexpr std::string_view allowed_name_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
-inline constexpr std::string_view italic_code = "\u001b[3m";
-inline constexpr std::string_view unitalic_code = "\u001b[23m";
+inline constexpr std::string_view ansi_italic_code = "\u001b[3m";
+inline constexpr std::string_view ansi_reset_italic_code = "\u001b[23m";
 }  // namespace server
 
 namespace client {

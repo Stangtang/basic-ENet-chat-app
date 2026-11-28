@@ -71,7 +71,8 @@ int main() {
                     if (message == server::get_all_users_keyword) {
                         private_reply = true;
 
-                        outgoing_text = "Online:";
+                        outgoing_text = server::ansi_italic_code;
+                        outgoing_text += "Online:";
                         std::string_view separator = " ";
 
                         for (std::size_t i = 0; i < server->peerCount; ++i) {
@@ -82,8 +83,9 @@ int main() {
                                 separator = ", ";
                             }
                         }
+                        outgoing_text += server::ansi_reset_italic_code;
                     } else if (message.substr(0, separator) == server::set_name_command) {  // sender would like to set a new name
-                        outgoing_text = server::italic_code;
+                        outgoing_text = server::ansi_italic_code;
                         const auto requested = separator == std::string_view::npos
                                                    ? std::string_view{}
                                                    : message.substr(separator + 1);
@@ -106,7 +108,7 @@ int main() {
                             outgoing_text += requested;
                             outgoing_text += '.';
                         }
-                        outgoing_text += server::unitalic_code;
+                        outgoing_text += server::ansi_reset_italic_code;
                     } else {
                         outgoing_text = display_name + ": ";
                         outgoing_text.append(message);
