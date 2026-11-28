@@ -29,5 +29,6 @@ inline constexpr std::string_view exit_keyword = "/quit";
 
 namespace ansi {
 inline constexpr std::string_view italic = "\u001b[3m";
+inline constexpr std::string_view bold = "\033[1m";
 inline constexpr std::string_view reset = "\033[0m";
 }  // namespace ansi

@@ -130,10 +130,12 @@ int main() {
     // check if server has responded
     ENetEvent event;
     if (enet_host_service(client, &event, client::connect_timeout_ms) > 0 && event.type == ENET_EVENT_TYPE_CONNECT) {
-        std::cout << "Connection to " << server::host_name << ':' << server::port << " succeeded.\n";
+        std::cout << ansi::italic << "Connection to " << server::host_name << ':' << server::port << " succeeded.\n"
+                  << ansi::reset;
     } else {
         enet_peer_reset(peer);
-        std::cout << "Connection to " << server::host_name << ':' << server::port << " failed.\n";
+        std::cout << ansi::italic << "Connection to " << server::host_name << ':' << server::port << " failed.\n"
+                  << ansi::reset;
         std::exit(EXIT_SUCCESS);
     }
 
@@ -149,11 +151,11 @@ int main() {
 #endif
     bool running = true;
 
-    std::cout << "\nType a message and press Enter to send.\nCommands:\n";
+    std::cout << ansi::bold << "\nType a message and press Enter to send.\nCommands:\n";
     std::cout << server::set_name_command << " - Set nickname\n";
     std::cout << server::get_all_users_keyword << " - List online users\n";
     std::cout << client::exit_keyword << " - Exit\n"
-              << std::endl;
+              << ansi::reset << std::endl;
 
     while (running) {
         // GET ENET EVENT
@@ -165,7 +167,8 @@ int main() {
         if (service_result > 0) {  // Enet service succeeded
             switch (event.type) {
                 case ENET_EVENT_TYPE_DISCONNECT:
-                    std::cout << "Server disconnected.\n";
+                    std::cout << ansi::italic << "Server disconnected.\n"
+                              << ansi::reset;
                     std::exit(EXIT_SUCCESS);
                 case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
                     std::cerr << "Connection to the server timed out.\n";
@@ -177,7 +180,7 @@ int main() {
                         std::cout << '\n';
                     }
 #endif
-                    std::cout << "Received: " << message << std::endl;  // endl to ensure messages show up immediately
+                    std::cout << message << std::endl;  // endl to ensure messages show up immediately
 #ifdef _WIN32
                     // restore the input that was echoed before the message arrived
                     if (!line.empty()) {
@@ -283,7 +286,8 @@ int main() {
                 enet_packet_destroy(event.packet);
                 break;
             case ENET_EVENT_TYPE_DISCONNECT:
-                std::cout << "Disconnection succeeded.\n";
+                std::cout << ansi::italic << "Disconnection succeeded.\n"
+                          << ansi::reset;
                 std::exit(EXIT_SUCCESS);
         }
     }
