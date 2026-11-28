@@ -16,8 +16,6 @@ inline constexpr std::string_view get_all_users_keyword = "/who";
 inline constexpr std::string_view set_name_command = "/name";
 inline constexpr std::size_t max_name_length = 16;
 inline constexpr std::string_view allowed_name_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
-inline constexpr std::string_view ansi_italic_code = "\u001b[3m";
-inline constexpr std::string_view ansi_reset_italic_code = "\u001b[23m";
 }  // namespace server
 
 namespace client {
@@ -28,3 +26,8 @@ inline constexpr enet_uint32 connect_timeout_ms = 5000, disconnect_timeout_ms = 
 inline constexpr std::size_t input_buffer_size = 512;
 inline constexpr std::string_view exit_keyword = "/quit";
 }  // namespace client
+
+namespace ansi {
+inline constexpr std::string_view italic = "\u001b[3m";
+inline constexpr std::string_view reset = "\033[0m";
+}  // namespace ansi
