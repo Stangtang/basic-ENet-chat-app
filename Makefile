@@ -9,8 +9,8 @@ ifeq ($(OS),Windows_NT)
 	SERVER_TARGET := $(BUILD_DIR)/server.exe
 	CLIENT_TARGET := $(BUILD_DIR)/client.exe
 	LDLIBS := -lws2_32 -lwinmm
-	MKDIR := mkdir "$(BUILD_DIR)" 2>nul || exit /b 0
-	RMDIR := rmdir /s /q "$(BUILD_DIR)" 2>nul || exit /b 0
+	MKDIR := md "$(BUILD_DIR)" -ea 0
+	RMDIR := rm "$(BUILD_DIR)" -r -Force
 else
 	SERVER_TARGET := $(BUILD_DIR)/server
 	CLIENT_TARGET := $(BUILD_DIR)/client
