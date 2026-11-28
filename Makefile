@@ -1,29 +1,40 @@
-all: server client
+.PHONY: all server client clean
 
 CXX := clang++
-
 BUILD_DIR := build
+
+CXXFLAGS := -std=c++23 -Wall -Wextra
 
 ifeq ($(OS),Windows_NT)
 	SERVER_TARGET := $(BUILD_DIR)/server.exe
 	CLIENT_TARGET := $(BUILD_DIR)/client.exe
-	CXXFLAGS := -std=c++23 -lws2_32 -lwinmm
+	LDLIBS := -lws2_32 -lwinmm
+	MKDIR := if not exist "$(BUILD_DIR)" mkdir "$(BUILD_DIR)"
+	RMDIR := if exist "$(BUILD_DIR)" rmdir /s /q "$(BUILD_DIR)"
 else
 	SERVER_TARGET := $(BUILD_DIR)/server
 	CLIENT_TARGET := $(BUILD_DIR)/client
-	CXXFLAGS := -std=c++23
+	LDLIBS :=
+	MKDIR := mkdir -p "$(BUILD_DIR)"
+	RMDIR := rm -rf "$(BUILD_DIR)"
 endif
 
+all: server client
 
-server:
+$(BUILD_DIR):
+	$(MKDIR)
+
+server: $(SERVER_TARGET)
+
+$(SERVER_TARGET): Server/main.cpp enet_impl.cpp | $(BUILD_DIR)
 	@echo "Compiling and assembling server"
-	@mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) Server/main.cpp enet_impl.cpp -o $(SERVER_TARGET)
+	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
 
-client:
+client: $(CLIENT_TARGET)
+
+$(CLIENT_TARGET): Client/main.cpp enet_impl.cpp | $(BUILD_DIR)
 	@echo "Compiling and assembling client"
-	@mkdir -p $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) Client/main.cpp enet_impl.cpp -o $(CLIENT_TARGET)
+	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
 
 clean:
-	rm -r $(BUILD_DIR)
+	$(RMDIR)
