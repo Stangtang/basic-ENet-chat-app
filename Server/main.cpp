@@ -9,7 +9,7 @@
 #include "../constants.h"
 #include "../enet.h"
 
-void relay_outgoing_text(ENetHost* server, ENetPeer* peer, bool private_reply, std::string_view text) {
+void send_outgoing_text(ENetHost* server, ENetPeer* peer, bool private_reply, std::string_view text) {
     ENetPacket* packet = enet_packet_create(text.data(), text.size(), ENET_PACKET_FLAG_RELIABLE);
     if (!packet) {
         return;
@@ -71,7 +71,7 @@ int main() {
 
                     outgoing_text = ansi::italic;
                     outgoing_text.append(display_name).append(" connected.").append(ansi::reset);
-                    relay_outgoing_text(server, peer, false, outgoing_text);
+                    send_outgoing_text(server, peer, false, outgoing_text);
                     break;
                 }
                 case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
@@ -83,7 +83,7 @@ int main() {
 
                     outgoing_text = ansi::italic;
                     outgoing_text.append(display_name).append(" disconnected.").append(ansi::reset);
-                    relay_outgoing_text(server, peer, false, outgoing_text);
+                    send_outgoing_text(server, peer, false, outgoing_text);
 
                     names.erase(event.peer);
                     break;
@@ -139,7 +139,7 @@ int main() {
                         outgoing_text.append(message);
                     }
 
-                    relay_outgoing_text(server, peer, private_reply, outgoing_text);
+                    send_outgoing_text(server, peer, private_reply, outgoing_text);
 
                     enet_packet_destroy(event.packet);
                     break;
