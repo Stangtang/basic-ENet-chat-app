@@ -9,6 +9,19 @@
 #include "../constants.h"
 #include "../enet.h"
 
+void relay_outgoing_text(ENetHost* server, ENetPeer* peer, bool private_reply, std::string_view text) {
+    ENetPacket* packet = enet_packet_create(text.data(), text.size(), ENET_PACKET_FLAG_RELIABLE);
+    if (!packet) {
+        return;
+    }
+
+    if (!private_reply) {
+        enet_host_broadcast(server, 0, packet);
+    } else if (enet_peer_send(peer, 0, packet) < 0) {  // failure
+        enet_packet_destroy(packet);
+    }
+}
+
 int main() {
     if (enet_initialize()) {
         std::cerr << "An error occurred while initializing ENet.\n";
@@ -40,15 +53,27 @@ int main() {
 
     // PROGRAM LOOP START
 
+    std::string outgoing_text;
+
     ENetEvent event;
     while (true) {
         while (enet_host_service(server, &event, server::event_idle_timeout_ms) > 0) {
+            ENetPeer* peer = event.peer;
+            const std::string display_name = get_display_name(peer);
+
+            outgoing_text.clear();
+
             switch (event.type) {
-                case ENET_EVENT_TYPE_CONNECT:
+                case ENET_EVENT_TYPE_CONNECT: {
                     printf("A client connected from %x:%hu.\n",
                            event.peer->address.host,
                            event.peer->address.port);
+
+                    outgoing_text = ansi::italic;
+                    outgoing_text.append(display_name).append(" connected.").append(ansi::reset);
+                    relay_outgoing_text(server, peer, false, outgoing_text);
                     break;
+                }
                 case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
                     [[fallthrough]];
                 case ENET_EVENT_TYPE_DISCONNECT:
@@ -56,13 +81,13 @@ int main() {
                            event.peer->address.host,
                            event.peer->address.port);
 
+                    outgoing_text = ansi::italic;
+                    outgoing_text.append(display_name).append(" disconnected.").append(ansi::reset);
+                    relay_outgoing_text(server, peer, false, outgoing_text);
+
                     names.erase(event.peer);
                     break;
                 case ENET_EVENT_TYPE_RECEIVE:
-                    ENetPeer* peer = event.peer;
-                    const std::string display_name = get_display_name(peer);
-
-                    std::string outgoing_text;
                     bool private_reply = false;
 
                     std::string_view message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
@@ -114,14 +139,7 @@ int main() {
                         outgoing_text.append(message);
                     }
 
-                    ENetPacket* outgoing = enet_packet_create(outgoing_text.data(), outgoing_text.size(), ENET_PACKET_FLAG_RELIABLE);
-                    if (outgoing) {
-                        if (!private_reply) {
-                            enet_host_broadcast(server, 0, outgoing);
-                        } else if (enet_peer_send(peer, 0, outgoing) < 0) {  // failure
-                            enet_packet_destroy(outgoing);
-                        }
-                    }
+                    relay_outgoing_text(server, peer, private_reply, outgoing_text);
 
                     enet_packet_destroy(event.packet);
                     break;
