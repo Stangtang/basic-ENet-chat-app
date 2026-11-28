@@ -8,7 +8,6 @@
 
 #include "../constants.h"
 #include "../enet.h"
-#define ENET_IMPLEMENTATION
 
 int main() {
     if (enet_initialize()) {

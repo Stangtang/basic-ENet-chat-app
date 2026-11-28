@@ -6,7 +6,6 @@
 
 #include "../constants.h"
 #include "../enet.h"
-#define ENET_IMPLEMENTATION
 
 #ifdef _WIN32
 #include <conio.h>
