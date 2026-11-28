@@ -12,7 +12,8 @@ else
 	CXXFLAGS := -std=c++23
 endif
 
-all: server client
+all:
+	server client
 
 server:
 	@echo "Compiling and assembling server"
