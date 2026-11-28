@@ -7,8 +7,8 @@
 #include <unordered_map>
 
 #include "../constants.h"
-#include "../enet.h"
 #define ENET_IMPLEMENTATION
+#include "../enet.h"
 
 int main() {
     if (enet_initialize()) {
