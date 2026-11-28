@@ -149,7 +149,11 @@ int main() {
 #endif
     bool running = true;
 
-    std::cout << "Type a message and press Enter. Input " << client::exit_keyword << " to exit." << std::endl;
+    std::cout << "\nType a message and press Enter to send.\nCommands:\n";
+    std::cout << server::set_name_command << " - Set nickname\n";
+    std::cout << server::get_all_users_keyword << " - List online users\n";
+    std::cout << client::exit_keyword << " - Exit\n"
+              << std::endl;
 
     while (running) {
         // GET ENET EVENT
