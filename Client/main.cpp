@@ -338,7 +338,7 @@ int main() {
 
     std::cout << ansi::bold << "\nType a message and press Enter to send.\nCommands:\n";
     std::cout << server::set_name_command << " - Set nickname\n";
-    std::cout << server::get_all_users_keyword << " - List online users\n";
+    std::cout << server::get_all_users_keyword << " - View online users\n";
     std::cout << client::exit_keyword << " - Exit\n"
               << ansi::reset << std::endl;
 
