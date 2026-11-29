@@ -48,7 +48,7 @@ int main() {
         if (saved_name != names.end()) {
             return saved_name->second;
         }
-        return "Guest " + std::to_string(peer->incomingPeerID + 1);
+        return "Guest_" + std::to_string(peer->incomingPeerID + 1);
     };
 
     // PROGRAM LOOP START
