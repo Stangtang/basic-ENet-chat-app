@@ -65,27 +65,31 @@ int main() {
 
             switch (event.type) {
                 case ENET_EVENT_TYPE_CONNECT: {
-                    printf("A client connected from %x:%hu.\n",
-                           event.peer->address.host,
-                           event.peer->address.port);
+                    // printf("A client connected from %x:%hu.\n",
+                    //        event.peer->address.host,
+                    //        event.peer->address.port);
 
                     outgoing_text = ansi::italic;
                     outgoing_text.append(display_name).append(" connected.").append(ansi::reset);
                     send_outgoing_text(server, peer, false, outgoing_text);
+
+                    std::cout << outgoing_text << '\n';
                     break;
                 }
                 case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
                     [[fallthrough]];
                 case ENET_EVENT_TYPE_DISCONNECT:
-                    printf("%x:%hu disconnected.\n",
-                           event.peer->address.host,
-                           event.peer->address.port);
+                    // printf("%x:%hu disconnected.\n",
+                    //        event.peer->address.host,
+                    //        event.peer->address.port);
 
                     outgoing_text = ansi::italic;
                     outgoing_text.append(display_name).append(" disconnected.").append(ansi::reset);
                     send_outgoing_text(server, peer, false, outgoing_text);
 
                     names.erase(event.peer);
+
+                    std::cout << outgoing_text << '\n';
                     break;
                 case ENET_EVENT_TYPE_RECEIVE:
                     bool private_reply = false;
@@ -142,6 +146,8 @@ int main() {
                     send_outgoing_text(server, peer, private_reply, outgoing_text);
 
                     enet_packet_destroy(event.packet);
+
+                    std::cout << outgoing_text << '\n';
                     break;
             }
         }
