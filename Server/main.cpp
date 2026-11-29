@@ -64,7 +64,7 @@ int main() {
             outgoing_text.clear();
 
             switch (event.type) {
-                case ENET_EVENT_TYPE_CONNECT: {
+                case ENET_EVENT_TYPE_CONNECT:
                     // printf("A client connected from %x:%hu.\n",
                     //        event.peer->address.host,
                     //        event.peer->address.port);
@@ -75,7 +75,6 @@ int main() {
 
                     std::cout << outgoing_text << '\n';
                     break;
-                }
                 case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
                     [[fallthrough]];
                 case ENET_EVENT_TYPE_DISCONNECT:
