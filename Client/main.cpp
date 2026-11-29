@@ -10,13 +10,17 @@
 #ifdef _WIN32
 #include <conio.h>
 #include <windows.h>
-
 #else
 #include <poll.h>
+#include <signal.h>
+#include <sys/ioctl.h>
+#include <termios.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
-
+#include <clocale>
+#include <cwchar>
 #endif
 
 /** Send a line of text to the server.
@@ -94,6 +98,187 @@ bool erase_console_input(std::size_t line_size, std::size_t count) {
     return FillConsoleOutputCharacterW(output, L' ', static_cast<DWORD>(count), position, &erased) &&
            erased == count && SetConsoleCursorPosition(output, position);
 }
+#else
+constexpr int terminal_signals[] = {SIGHUP, SIGINT, SIGQUIT, SIGTERM};
+volatile sig_atomic_t terminal_signal = 0;
+
+void record_terminal_signal(int signal_number) {
+    terminal_signal = signal_number;
+}
+
+// go Walk back to the start of the previous UTF-8 character
+std::size_t previous_character(const std::string& line, std::size_t end) {
+    std::size_t start = end - 1;
+    while (start > 0 && (static_cast<unsigned char>(line[start]) & 0xc0) == 0x80) {
+        --start;
+    }
+    return start;
+}
+
+enum class InputAction { ignore,
+                         redraw,
+                         submit,
+                         end_of_input };
+
+class TerminalInput {
+   public:
+    ~TerminalInput() { restore(); }
+
+    bool enable() {
+        if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) {
+            return true;
+        }
+        if (tcgetattr(STDIN_FILENO, &original_mode_) == -1) {
+            return false;
+        }
+
+        // leave terminal signals enabled and let the normal exit path restore the mode
+        struct sigaction action{};
+        action.sa_handler = record_terminal_signal;
+        sigemptyset(&action.sa_mask);
+        for (int signal_number : terminal_signals) {
+            if (sigaction(signal_number, &action, &previous_handlers_[handlers_installed_]) == -1) {
+                return false;
+            }
+            ++handlers_installed_;
+        }
+
+        termios mode = original_mode_;
+        mode.c_lflag &= ~(ICANON | ECHO | ECHONL);
+        mode.c_cc[VMIN] = 1;
+        mode.c_cc[VTIME] = 0;
+        active_ = tcsetattr(STDIN_FILENO, TCSANOW, &mode) == 0;
+        if (active_) {
+            std::setlocale(LC_CTYPE, "");
+        }
+        return active_;
+    }
+
+    void restore() {
+        if (active_) {
+            while (tcsetattr(STDIN_FILENO, TCSANOW, &original_mode_) == -1 && errno == EINTR) {
+            }
+            active_ = false;
+        }
+        while (handlers_installed_ != 0) {
+            --handlers_installed_;
+            sigaction(terminal_signals[handlers_installed_], &previous_handlers_[handlers_installed_], nullptr);
+        }
+    }
+
+    bool active() const { return active_; }
+
+    InputAction edit(std::string& line, char key) {
+        if (key == '\n' || key == '\r') {
+            escape_state_ = EscapeState::none;
+            return InputAction::submit;
+        }
+
+        // ignore escape sequences from navigation and function keys
+        if (key == '\x1b') {
+            escape_state_ = EscapeState::escape;
+            return InputAction::ignore;
+        }
+        if (escape_state_ == EscapeState::sequence) {
+            if (key >= '@' && key <= '~' && key != '[') {
+                escape_state_ = EscapeState::none;
+            }
+            return InputAction::ignore;
+        }
+        if (escape_state_ == EscapeState::escape) {
+            escape_state_ = EscapeState::none;
+            if (key == '[' || key == 'O') {
+                escape_state_ = EscapeState::sequence;
+                return InputAction::ignore;
+            }
+        }
+
+        const auto byte = static_cast<unsigned char>(key);
+        if (key == '\0') {
+            return InputAction::ignore;
+        }
+        if (byte == original_mode_.c_cc[VEOF]) {
+            return line.empty() ? InputAction::end_of_input : InputAction::ignore;
+        }
+        if (key == '\b' || byte == original_mode_.c_cc[VERASE]) {
+            if (!line.empty()) {
+                line.resize(previous_character(line, line.size()));
+            }
+        } else if (byte == original_mode_.c_cc[VKILL]) {
+            line.clear();
+        } else if (byte == original_mode_.c_cc[VWERASE]) {
+            const auto last_non_space = line.find_last_not_of(" \t");
+            if (last_non_space == std::string::npos) {
+                line.clear();
+            } else {
+                const auto word_start = line.find_last_of(" \t", last_non_space);
+                line.erase(word_start == std::string::npos ? 0 : word_start + 1);
+            }
+        } else if (key == '\t' || (byte >= ' ' && byte != 127)) {
+            line += key;
+        } else {
+            return InputAction::ignore;
+        }
+        return InputAction::redraw;
+    }
+
+    void erase_draft() const {
+        if (active_) {
+            std::cout << "\r\x1b[2K" << std::flush;
+        }
+    }
+
+    void show_draft(const std::string& line) const {
+        if (!active_) {
+            return;
+        }
+
+        // keep the visible draft on one row so a single erase clears it
+        winsize size{};
+        const int columns = ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0 && size.ws_col > 0
+                                ? size.ws_col
+                                : 80;
+        int remaining = std::max(1, columns - 1);
+        std::string display;
+        for (std::size_t end = line.size(); end != 0;) {
+            const std::size_t start = previous_character(line, end);
+            std::string_view character(line.data() + start, end - start);
+            end = start;
+
+            wchar_t wide{};
+            std::mbstate_t state{};
+            const auto length = std::mbrtowc(&wide, character.data(), character.size(), &state);
+            if (length == static_cast<std::size_t>(-2)) {
+                continue;  // the rest of this character may arrive in the next read
+            }
+            int width = length == character.size() ? wcwidth(wide) : -1;
+            if (character == "\t") {
+                character = "    ";
+                width = 4;
+            } else if (width < 0) {
+                character = "?";
+                width = 1;
+            }
+            if (width > remaining) {
+                break;
+            }
+            remaining -= width;
+            display.append(character.rbegin(), character.rend());
+        }
+        std::reverse(display.begin(), display.end());
+        std::cout << display << std::flush;
+    }
+
+   private:
+    enum class EscapeState { none,
+                             escape,
+                             sequence };
+    termios original_mode_{};
+    struct sigaction previous_handlers_[sizeof(terminal_signals) / sizeof(int)]{};
+    std::size_t handlers_installed_ = 0;
+    EscapeState escape_state_ = EscapeState::none;
+    bool active_ = false;
+};
 #endif
 
 int main() {
@@ -157,36 +342,79 @@ int main() {
     std::cout << client::exit_keyword << " - Exit\n"
               << ansi::reset << std::endl;
 
+#ifdef _WIN32
+    DWORD output_mode = 0;
+    const bool echo_input = GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), &output_mode) != 0;
+#else
+    TerminalInput terminal;
+    if (!terminal.enable()) {
+        std::cerr << "Could not configure terminal input.\n";
+        return EXIT_FAILURE;
+    }
+#endif
+
+    const auto erase_draft = [&] {
+#ifdef _WIN32
+        if (echo_input && !line.empty() && !erase_console_input(line.size(), line.size())) {
+            std::cout << '\n';
+        }
+#else
+        terminal.erase_draft();
+#endif
+    };
+    const auto show_draft = [&] {
+#ifdef _WIN32
+        if (echo_input) {
+            std::cout << line << std::flush;
+        }
+#else
+        terminal.show_draft(line);
+#endif
+    };
+
     while (running) {
         // GET ENET EVENT
         const int service_result = enet_host_service(client, &event, client::event_idle_timeout_ms);
+#ifndef _WIN32
+        if (terminal_signal != 0) {
+            if (!line.empty()) {
+                erase_draft();
+            }
+            return 128 + terminal_signal;
+        }
+#endif
         if (service_result < 0) {
+            if (!line.empty()) {
+                erase_draft();
+            }
             std::cerr << "ENet service failed.\n";
-            std::exit(EXIT_FAILURE);
+            return EXIT_FAILURE;
         }
         if (service_result > 0) {  // Enet service succeeded
             switch (event.type) {
                 case ENET_EVENT_TYPE_DISCONNECT:
+                    if (!line.empty()) {
+                        erase_draft();
+                    }
                     std::cout << ansi::italic << "Server disconnected.\n"
                               << ansi::reset;
-                    std::exit(EXIT_SUCCESS);
+                    return EXIT_SUCCESS;
                 case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
+                    if (!line.empty()) {
+                        erase_draft();
+                    }
                     std::cerr << "Connection to the server timed out.\n";
-                    std::exit(EXIT_FAILURE);
+                    return EXIT_FAILURE;
                 case ENET_EVENT_TYPE_RECEIVE:
                     std::string_view message(reinterpret_cast<const char*>(event.packet->data), event.packet->dataLength);
-#ifdef _WIN32
-                    if (!line.empty() && !erase_console_input(line.size(), line.size())) {
-                        std::cout << '\n';
+                    if (!line.empty()) {
+                        erase_draft();
                     }
-#endif
                     std::cout << message << std::endl;  // endl to ensure messages show up immediately
-#ifdef _WIN32
                     // restore the input that was echoed before the message arrived
                     if (!line.empty()) {
-                        std::cout << line << std::flush;
+                        show_draft();
                     }
-#endif
                     enet_packet_destroy(event.packet);
                     break;
             }
@@ -222,7 +450,7 @@ int main() {
         }
         if (can_read < 0) {
             std::cerr << "Could not check terminal input.\n";
-            std::exit(EXIT_FAILURE);
+            return EXIT_FAILURE;
         }
 
         // program can read from terminal
@@ -236,45 +464,75 @@ int main() {
 
             // another error other than interrupted system call
             std::cerr << "Could not read terminal input.\n";
-            std::exit(EXIT_FAILURE);
+            return EXIT_FAILURE;
         }
         if (bytes_read == 0) {
             break;
         }
+        bool redraw_draft = false;
 #endif
 
         for (std::size_t i = 0; i < static_cast<std::size_t>(bytes_read); ++i) {
+            const char key = buffer[i];
 #ifdef _WIN32
             // show typed characters here as _getch() reads without echoing
-            if (buffer[i] == '\b') {
+            if (key == '\b') {
                 if (!line.empty()) {
-                    if (!erase_console_input(line.size(), 1)) {
+                    if (echo_input && !erase_console_input(line.size(), 1)) {
                         std::cout << "\b \b" << std::flush;
                     }
                     line.pop_back();
                 }
                 continue;
             }
-            std::cout << buffer[i] << std::flush;
-#endif
-            if (buffer[i] != '\n') {
-                line += buffer[i];
+            if (key != '\n') {
+                line += key;
+                if (echo_input) {
+                    std::cout << key << std::flush;
+                }
                 continue;
             }
+#else
+            if (terminal.active()) {
+                const InputAction action = terminal.edit(line, key);
+                if (action == InputAction::end_of_input) {
+                    running = false;
+                    break;
+                }
+                if (action != InputAction::submit) {
+                    redraw_draft = redraw_draft || action == InputAction::redraw;
+                    continue;
+                }
+                redraw_draft = false;
+            } else if (key != '\n') {
+                line += key;
+                continue;
+            }
+#endif
+            erase_draft();
             if (line == client::exit_keyword) {
                 running = false;
                 break;
             }
             if (!line.empty() && !send_line(peer, line)) {
                 std::cerr << "Could not queue the message.\n";
-                std::exit(EXIT_FAILURE);
+                return EXIT_FAILURE;
             }
             // send_line() succeeded
             line.clear();
         }
+#ifndef _WIN32
+        if (redraw_draft) {
+            erase_draft();
+            show_draft();
+        }
+#endif
     }
 
     // PROGRAM LOOP END
+#ifndef _WIN32
+    terminal.restore();
+#endif
 
     // disconnect later to let queued messages send
     // pass 0 to send no data when disconnecting
