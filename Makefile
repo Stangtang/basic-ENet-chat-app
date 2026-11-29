@@ -9,16 +9,21 @@ ifeq ($(OS),Windows_NT)
 	SERVER_TARGET := $(BUILD_DIR)/server.exe
 	CLIENT_TARGET := $(BUILD_DIR)/client.exe
 	LDLIBS := -lws2_32 -lwinmm
-	POWERSHELL := powershell.exe -NoProfile -NonInteractive -Command
-	MKDIR := $(POWERSHELL) "New-Item -ItemType Directory -Path '$(BUILD_DIR)' -Force -ErrorAction Stop | Out-Null"
-	RMDIR := $(POWERSHELL) "if (Test-Path -LiteralPath '$(BUILD_DIR)' -ErrorAction Stop) { Remove-Item -LiteralPath '$(BUILD_DIR)' -Recurse -Force -ErrorAction Stop }"
+	ifeq ($(filter %msys %cygwin,$(MAKE_HOST)),)
+		SHELL := cmd.exe
+		.SHELLFLAGS := /D /C
+		WIN_BUILD_DIR := $(subst /,\,$(BUILD_DIR))
+		MKDIR := if not exist "$(WIN_BUILD_DIR)\." mkdir "$(WIN_BUILD_DIR)"
+		RMDIR := if exist "$(WIN_BUILD_DIR)\." rmdir /S /Q "$(WIN_BUILD_DIR)"
+	endif
 else
 	SERVER_TARGET := $(BUILD_DIR)/server
 	CLIENT_TARGET := $(BUILD_DIR)/client
 	LDLIBS :=
-	MKDIR := mkdir -p "$(BUILD_DIR)"
-	RMDIR := rm -rf "$(BUILD_DIR)"
 endif
+
+MKDIR ?= mkdir -p "$(BUILD_DIR)"
+RMDIR ?= rm -rf "$(BUILD_DIR)"
 
 all: server client
 
@@ -29,13 +34,13 @@ server: $(SERVER_TARGET)
 
 $(SERVER_TARGET): Server/main.cpp enet_impl.cpp | $(BUILD_DIR)
 	@echo "Compiling and assembling server"
-	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $^ -o $@ $(LDLIBS)
 
 client: $(CLIENT_TARGET)
 
 $(CLIENT_TARGET): Client/main.cpp enet_impl.cpp | $(BUILD_DIR)
 	@echo "Compiling and assembling client"
-	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $^ -o $@ $(LDLIBS)
 
 clean:
 	$(RMDIR)
