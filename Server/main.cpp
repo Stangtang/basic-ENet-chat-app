@@ -179,7 +179,8 @@ int main() {
 
     console_input.join();  // wait for console checking thread to finish
 
-    std::cout << "Shutting down server.\n";
+    std::cout << ansi::bold << "\nShutting down server.\n"
+              << ansi::reset;
 
     for (std::size_t i = 0; i < server->peerCount; ++i) {
         ENetPeer* peer = &server->peers[i];
