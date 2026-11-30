@@ -19,6 +19,7 @@ ifeq ($(OS),Windows_NT)
 else
 	SERVER_TARGET := $(BUILD_DIR)/server
 	CLIENT_TARGET := $(BUILD_DIR)/client
+	SERVER_THREAD_FLAGS := -pthread
 	LDLIBS :=
 endif
 
@@ -34,7 +35,7 @@ server: $(SERVER_TARGET)
 
 $(SERVER_TARGET): Server/main.cpp enet_impl.cpp | $(BUILD_DIR)
 	@echo "Compiling and assembling server"
-	$(CXX) $(CXXFLAGS) $(LDFLAGS) $^ -o $@ $(LDLIBS)
+	$(CXX) $(CXXFLAGS) $(SERVER_THREAD_FLAGS) $(LDFLAGS) $^ -o $@ $(LDLIBS)
 
 client: $(CLIENT_TARGET)
 
