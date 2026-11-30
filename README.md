@@ -1,26 +1,28 @@
 # Basic ENet Chat App
 
-A terminal chat app written in C++23. One server hosts a shared chat for multiple clients using reliable ENet messages over UDP. Everyone starts with a name such as `Guest_1` and sees when other users join, leave, or change their nickname.
+A terminal chat app written in C++23. Multiple clients join a shared chat hosted by a single server. The app uses ENet to send reliable messages over UDP. Each user starts with a nickname such as `Guest_1`, and everyone in the chat sees when someone joins, leaves, or changes their nickname.
 
 ## Build
 
-There is a Makefile in the repo. The Makefile uses `clang++` by default. The only C++23 header used is `<format>`. ENet is bundled in [`enet.h`](enet.h), so you don’t need to install it separately. On Windows, the Makefile adds linker flags `ws2_32` and `winmm` automatically.
+Run `make` from the repository root. The Makefile uses `clang++` by default. Your C++ standard library needs to support `<format>`.
+
+ENet is bundled in [`enet.h`](enet.h). On Windows, the Makefile automatically links `ws2_32` and `winmm`.
 
 ## Run
 
 1. Start the server in one terminal.
-2. Start clients in separate terminals.
-3. Start chatting.
+2. Start each client in its own terminal.
+3. Type a message in a client to send it to the shared chat.
 
 ### Commands
 
-| Command | Usage | Purpose |
+| Command | Run in | What it does |
 | --- | --- | --- |
-| `/name Alice` | Client | Set your nickname and announce the change to everyone. Use 1–16 ASCII letters, digits, or underscores. |
-| `/who` | Client | Show the connected users in your client. |
+| `/name [new_nickname]` | Client | Change your nickname and announce it to the chat. |
+| `/who` | Client | List connected users. |
 | `/quit` | Client | Disconnect and exit. |
 | `/quit` | Server | Disconnect all clients and shut down the server. |
 
 ## Connect from another computer
 
-The client connects to `127.0.0.1:9999` by default, and the server listens on UDP port `9999` on all interfaces. To connect over a LAN, edit [`constants.h`](constants.h) on the client computer and set `server::host_name` to the server computer’s LAN IP address.
+By default, the client connects to `127.0.0.1:9999`. To connect over a LAN, set `server::host_name` in [`constants.h`](constants.h) to the server computer’s LAN IP address.
