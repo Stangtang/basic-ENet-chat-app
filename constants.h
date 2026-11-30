@@ -6,7 +6,7 @@
 #include "enet.h"
 
 namespace server {
-inline constexpr const char* host_name = "127.0.0.1";  // localhost
+inline constexpr const char* host_name = "127.0.0.1";
 inline constexpr enet_uint16 port = 9999;
 inline constexpr std::size_t max_peers = 32;
 inline constexpr std::size_t channels = 1;
