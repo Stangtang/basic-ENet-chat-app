@@ -324,8 +324,6 @@ int main() {
         std::exit(EXIT_SUCCESS);
     }
 
-    // PROGRAM LOOP START
-
     std::string line;  // keep line outside loop in case message length exceeds input buffer size
 
 #ifndef _WIN32
@@ -371,6 +369,8 @@ int main() {
         terminal.show_draft(line);
 #endif
     };
+
+    // PROGRAM LOOP START
 
     while (running) {
         // GET ENET EVENT
@@ -530,6 +530,7 @@ int main() {
     }
 
     // PROGRAM LOOP END
+
 #ifndef _WIN32
     terminal.restore();
 #endif
